@@ -25,8 +25,10 @@ RUN set -eux; \
 		ghostscript \
 # pull in AV1 & HEVC image encoding (and not just decoding)
 # https://github.com/docker-library/wordpress/issues/996
+{{ if env.variant == "apache" then ( -}}
 		libheif-plugin-aomenc \
 		libheif-plugin-x265 \
+{{ ) end -}}
 	; \
 	rm -rf /var/lib/apt/lists/*
 {{ ) end -}}

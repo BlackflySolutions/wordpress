@@ -28,7 +28,7 @@ RUN set -eux; \
 {{ if env.variant == "apache" then ( -}}
 		libheif-plugin-aomenc \
 		libheif-plugin-x265 \
-{{ ) end -}}
+{{ ) else "" end -}}
 	; \
 	rm -rf /var/lib/apt/lists/*
 {{ ) end -}}

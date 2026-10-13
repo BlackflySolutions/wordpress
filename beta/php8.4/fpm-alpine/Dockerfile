@@ -15,6 +15,9 @@ RUN set -eux; \
 		ghostscript \
 # Alpine package for "imagemagick" contains ~120 .so files, see: https://github.com/docker-library/wordpress/pull/497
 		imagemagick \
+# Alpine packages ImageMagick's coders separately; without this Imagick reports no AVIF
+# support and WordPress silently falls back to GD, which discards ICC profiles
+		imagemagick-heic \
 	;
 
 # install the PHP extensions we need (https://make.wordpress.org/hosting/handbook/handbook/server-environment/#php-extensions)
@@ -101,8 +104,8 @@ RUN set -eux; \
 	} > "$PHP_INI_DIR/conf.d/error-logging.ini"
 
 RUN set -eux; \
-	version='7.0'; \
-	sha1='e50bb75667ecaa0eac0694fb3c7b024afc96fde0'; \
+	version='7.1.3'; \
+	sha1='491a78c7676b15dffcc69130c6054b8f49228a91'; \
 	\
 	curl -o wordpress.tar.gz -fL "https://wordpress.org/wordpress-$version.tar.gz"; \
 	echo "$sha1 *wordpress.tar.gz" | sha1sum -c -; \

@@ -2,9 +2,20 @@
 	def is_alpine:
 		env.variant | index("alpine")
 -}}
+{{
+       def manual_imap:
+               (env.variant == "apache")
+-}}
+{{
+       def pecl_imap:
+               (env.variant | index("bookworm")) and (env.phpVersion >= "8.4")
+-}}
 # create as a "base" without the wordpress code
 FROM php:{{ env.phpVersion }}-{{ env.variant }} as wordpress-base
-
+{{ if manual_imap then ( -}}
+# Copy the extension installer script into your container
+COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+{{ ) else "" end -}}
 {{ if env.version != "cli" then ( -}}
 # persistent dependencies
 {{ if is_alpine then ( -}}
@@ -25,10 +36,10 @@ RUN set -eux; \
 		ghostscript \
 # pull in AV1 & HEVC image encoding (and not just decoding)
 # https://github.com/docker-library/wordpress/issues/996
-{{ if env.variant == "apache" then ( -}}
+{{ if env.variant | index("bookworm") then "" else ( -}}
 		libheif-plugin-aomenc \
 		libheif-plugin-x265 \
-{{ ) else "" end -}}
+{{ ) end -}}
 	; \
 	rm -rf /var/lib/apt/lists/*
 {{ ) end -}}
@@ -75,7 +86,9 @@ RUN set -ex; \
 		libwebp-dev \
 		libzip-dev \
 		libxml2-dev \
+{{ if env.variant == "apache-bookworm" then ( -}}
 		libc-client-dev \
+{{ ) else "" end -}}
 		libkrb5-dev \
 		libmcrypt-dev \
 	; \
@@ -87,11 +100,9 @@ RUN set -ex; \
 		--with-jpeg \
 		--with-webp \
 	; \
-{{ if  env.phpVersion >= "8.4" then ( -}}
-#	docker-php-ext-configure imap --with-imap-ssl --with-kerberos; \
-{{ ) else ( -}}
+{{ if  env.phpVersion < "8.4" then ( -}}
 	docker-php-ext-configure imap --with-imap-ssl --with-kerberos; \
-{{ ) end -}}
+{{ ) else "" end -}}
 	docker-php-ext-install -j "$(nproc)" \
 		bcmath \
 		exif \
@@ -99,25 +110,25 @@ RUN set -ex; \
 		intl \
 		mysqli \
 		zip \
+{{ if  env.phpVersion < "8.4" then ( -}}
 		dom \
+		imap \
+{{ ) else "" end -}}
 		soap \
 		sockets \
 		gettext \
-{{ if  env.phpVersion >= "8.4" then ( -}}
-#		imap \
-{{ ) else ( -}}
-		imap \
-{{ ) end -}}
 	; \
 {{ if is_alpine then ( -}}
 # WARNING: imagick is likely not supported on Alpine: https://github.com/Imagick/imagick/issues/328
 {{ ) else "" end -}}
-{{ if  env.phpVersion >= "8.4" then ( -}}
-       pecl install imap; \
-       docker-php-ext-enable imap; \
-{{ ) else ( -}}
-       # docker-php-ext-configure imap --with-imap-ssl --with-kerberos; \
-{{ ) end -}}
+{{ if pecl_imap then ( -}}
+        pecl install imap; \
+        docker-php-ext-enable imap; \
+{{ ) else "" end -}}
+{{ if manual_imap then ( -}}
+        install-php-extensions imap; \
+{{ ) else "" end -}}
+
 # https://pecl.php.net/package/imagick
 	pecl install imagick-3.8.1; \
 	docker-php-ext-enable imagick; \
@@ -168,7 +179,6 @@ RUN set -ex; \
 # see https://secure.php.net/manual/en/opcache.installation.php
 # enabled by default in the php images: https://github.com/docker-library/php/pull/1587
 RUN set -eux; \
-        docker-php-ext-enable opcache; \
 	{ \
 		echo 'opcache.memory_consumption=128'; \
 		echo 'opcache.interned_strings_buffer=8'; \
@@ -214,6 +224,7 @@ RUN set -eux; \
 # (replace all instances of "%h" with "%a" in LogFormat)
 	find /etc/apache2 -type f -name '*.conf' -exec sed -ri 's/([[:space:]]*LogFormat[[:space:]]+"[^"]*)%h([^"]*")/\1%a\2/g' '{}' +
 {{ ) else "" end -}}
+
 FROM wordpress-base
 {{ if env.version != "cli" then ( -}}
 RUN set -eux; \

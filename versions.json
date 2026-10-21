@@ -11,7 +11,7 @@
       "apache",
       "apache-bookworm"
     ],
-    "civicrmVersion": "6.19.0",
+    "civicrmVersion": "6.19.2",
     "version": "7.1.3"
   }
 }
